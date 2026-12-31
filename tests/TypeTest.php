@@ -912,7 +912,205 @@ class TypeTest extends TestCase
                     ]
                 ],
                 [],
-            ]
+            ],
+
+            # validate discriminated union narrows to the branch picked by the data
+            [
+                [
+                    'expr' => ['type' => 'func'],
+                    'rest' => ['type' => 'literal', 'value' => 'v'],
+                ],
+                [
+                    'type' => 'object',
+                    'properties' => (object)[
+                        'expr' => [
+                            'oneOf' => [
+                                [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'type' => ['type' => 'string', 'enum' => ['func']],
+                                        'name' => ['type' => 'string'],
+                                    ],
+                                    'required' => ['type', 'name'],
+                                ],
+                                [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'type' => ['type' => 'string', 'enum' => ['literal']],
+                                        'value' => ['type' => 'string'],
+                                    ],
+                                    'required' => ['type', 'value'],
+                                ],
+                            ],
+                        ],
+                        'rest' => [
+                            'oneOf' => [
+                                [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'type' => ['type' => 'string', 'enum' => ['func']],
+                                        'name' => ['type' => 'string'],
+                                    ],
+                                    'required' => ['type', 'name'],
+                                ],
+                                [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'type' => ['type' => 'string', 'enum' => ['literal']],
+                                        'value' => ['type' => 'string'],
+                                    ],
+                                    'required' => ['type', 'value'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['The data of "expr.name" is invalid, the property name is required'],
+            ],
+
+            # validate discriminated union inside array items
+            [
+                (object)[
+                    'select' => [
+                        (object)['type' => 'func'],
+                        (object)['type' => 'literal', 'value' => 'v'],
+                    ],
+                ],
+                [
+                    'type' => 'object',
+                    'properties' => (object)[
+                        'select' => [
+                            'type' => 'array',
+                            'items' => [
+                                'oneOf' => [
+                                    [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'type' => ['type' => 'string', 'enum' => ['func']],
+                                            'name' => ['type' => 'string'],
+                                        ],
+                                        'required' => ['type', 'name'],
+                                    ],
+                                    [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'type' => ['type' => 'string', 'enum' => ['literal']],
+                                            'value' => ['type' => 'string'],
+                                        ],
+                                        'required' => ['type', 'value'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['The data of "select[0].name" is invalid, the property name is required'],
+            ],
+
+            # validate discriminated union with missing discriminator
+            [
+                ['select' => [['name' => 'count']]],
+                [
+                    'type' => 'object',
+                    'properties' => (object)[
+                        'select' => [
+                            'type' => 'array',
+                            'items' => [
+                                'oneOf' => [
+                                    [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'type' => ['type' => 'string', 'enum' => ['func']],
+                                            'name' => ['type' => 'string'],
+                                        ],
+                                        'required' => ['type', 'name'],
+                                    ],
+                                    [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'type' => ['type' => 'string', 'enum' => ['literal']],
+                                            'value' => ['type' => 'string'],
+                                        ],
+                                        'required' => ['type', 'value'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['The data of "select[0]" is invalid, the property type is required, expected one of: func, literal'],
+            ],
+
+            # validate discriminated union with unknown discriminator value
+            [
+                ['select' => [['type' => 'unknown']]],
+                [
+                    'type' => 'object',
+                    'properties' => (object)[
+                        'select' => [
+                            'type' => 'array',
+                            'items' => [
+                                'oneOf' => [
+                                    [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'type' => ['type' => 'string', 'enum' => ['func']],
+                                            'name' => ['type' => 'string'],
+                                        ],
+                                        'required' => ['type', 'name'],
+                                    ],
+                                    [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'type' => ['type' => 'string', 'enum' => ['literal']],
+                                            'value' => ['type' => 'string'],
+                                        ],
+                                        'required' => ['type', 'value'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['The data of "select[0].type" is invalid, does not have a value in the enumeration ["func","literal"]'],
+            ],
+
+            # validate discriminated union whose branches are referenced schemas
+            [
+                ['expr' => ['type' => 'func']],
+                [
+                    'type' => 'object',
+                    'properties' => (object)[
+                        'expr' => [
+                            'oneOf' => [
+                                ['$ref' => '#/components/schemas/FuncExpr'],
+                                ['$ref' => '#/components/schemas/LiteralExpr'],
+                            ],
+                        ],
+                    ],
+                    'components' => [
+                        'schemas' => [
+                            'FuncExpr' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'type' => ['type' => 'string', 'enum' => ['func']],
+                                    'name' => ['type' => 'string'],
+                                ],
+                                'required' => ['type', 'name'],
+                            ],
+                            'LiteralExpr' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'type' => ['type' => 'string', 'enum' => ['literal']],
+                                    'value' => ['type' => 'string'],
+                                ],
+                                'required' => ['type', 'value'],
+                            ],
+                        ],
+                    ],
+                ],
+                ['The data of "expr.name" is invalid, the property name is required'],
+            ],
         ];
     }
 

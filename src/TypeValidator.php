@@ -3,7 +3,9 @@
 namespace rethink\typedphp;
 
 use JsonSchema\Constraints\Constraint;
+use JsonSchema\Constraints\Factory;
 use JsonSchema\Validator;
+use rethink\typedphp\constraints\DiscriminatedUnionConstraint;
 
 /**
  * Class TypeValidator
@@ -14,23 +16,21 @@ class TypeValidator
 {
     protected $errors = [];
 
-    public function validate($data, $definition)
+    public function validate($data, $definition, $flags = Constraint::CHECK_MODE_TYPE_CAST)
     {
         $this->errors = [];
 
-        $validator = new Validator();
+        $factory = new Factory();
+        $factory->setConstraintClass('undefined', DiscriminatedUnionConstraint::class);
 
-        $validator->validate($data, $definition, Constraint::CHECK_MODE_TYPE_CAST);
-
-        if ($validator->isValid()) {
-            return true;
-        }
+        $validator = new Validator($factory);
+        $validator->validate($data, $definition, $flags);
 
         foreach ($validator->getErrors() as $error) {
             $this->errors[] = $this->formatError($error);
         }
 
-        return false;
+        return $this->errors === [];
     }
 
     protected function formatError(array $error)
